@@ -1,0 +1,13 @@
+query,lang,expected_ids,tag
+"The Indian government is giving free laptops to every college student.",en,,government
+"Drinking hot water cures dengue.",en,,health
+"5G towers spread coronavirus.",en,8793ccba4b,technology
+"The RBI is issuing ₹5000 notes.",en,,finance
+"NASA confirmed that the Earth will experience 15 days of darkness.",en,,science
+"Eating carrots improves eyesight.",en,,health
+"India has banned all ₹500 notes.",en,,finance
+"The government is giving free money to everyone who registers online.",en,,scam
+"Vaccines cause autism.",en,e3ea306696,health
+"The Taj Mahal was built by Shah Jahan.",en,,history
+"UPI transactions are completely free for everyone.",en,,finance
+"The Earth is getting closer to the Sun every year.",en,,science
