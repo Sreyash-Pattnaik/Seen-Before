@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Seen Before?</title>
+<style>
+:root{color-scheme:light dark;--bg:#e9eef6;--card:#fff;--ink:#17213a;--mute:#566079;--line:#c5cfe0;--act:#2f49b8;--on:#fff;--bubble:#dcf2e4}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1524;--card:#1a2236;--ink:#e8edf8;--mute:#a3aec6;--line:#35415e;--act:#93a8ff;--on:#0f1524;--bubble:#1d3a30}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:52rem;padding:1.25rem;background:var(--bg);color:var(--ink);font:1rem/1.6 "Noto Sans",system-ui,sans-serif}
+h1{font-size:2.4rem;line-height:1.15;margin:1rem 0 .2rem;letter-spacing:-.02em}
+.mute{color:var(--mute)}
+.compose{background:var(--bubble);padding:1rem;border-radius:4px 20px 20px 20px;margin:1.5rem 0 .5rem}
+textarea{width:100%;min-height:8rem;resize:vertical;font:inherit;padding:.75rem;background:var(--card);color:inherit;border:1px solid var(--line);border-radius:10px}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.6rem}
+#count{margin-right:auto;font-size:.85rem}
+button{font:inherit;font-weight:700;min-height:2.75rem;padding:.4rem 1.2rem;border-radius:999px;border:1px solid var(--act);background:none;color:var(--act);cursor:pointer}
+#go{background:var(--act);color:var(--on)}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+article,.empty{background:var(--card);border-radius:14px;padding:1.1rem;margin:1rem 0}
+.empty{border:2px dashed var(--line);text-align:center}
+.claim{font-size:1.2rem;line-height:1.5;margin:.3rem 0 .8rem}
+p{overflow-wrap:anywhere;white-space:pre-wrap;margin:.3rem 0}
+a{color:var(--act)}
+meter{width:8rem;vertical-align:middle;margin-right:.5rem}
+details{margin-top:.6rem;border-top:1px solid var(--line);padding-top:.6rem}
+summary{cursor:pointer}
+</style></head><body>
+<h1>Seen Before?</h1>
+<p class="mute">Got a forward? Check whether fact-checkers have already looked at something like it, in any supported language.</p>
+<div class="compose">
+<textarea id="t" aria-label="Forwarded message" placeholder="Paste the message here"></textarea>
+<div class="row"><label>Show results in <select id="lang"><option value="">Any language</option><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="mr">मराठी</option><option value="gu">ગુજરાતી</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="pa">ਪੰਜਾਬੀ</option><option value="ur">اردو</option><option value="or">ଓଡ଼ିଆ</option><option value="as">অসমীয়া</option></select></label></div>
+<div class="row"><span id="count" class="mute">0 / 5000 words</span><button id="clear">Clear</button><button id="go">Find fact-checks</button></div>
+</div>
+<p class="mute"><small>Similar is not the same claim: a "not" or a changed number can alter the meaning. Coverage is limited to what fact-checkers have published.</small></p>
+<div id="out" aria-live="polite"></div>
+<script>
+const $=id=>document.getElementById(id),t=$("t"),out=$("out");
+function el(tag,text,parent,cls){const e=document.createElement(tag);e.textContent=text||"";if(cls)e.className=cls;parent.append(e);return e}
+function link(d,parent){const a=el("a",d.title||d.url,parent);if(/^https?:/i.test(d.url)){a.href=d.url;a.target="_blank";a.rel="noopener"}}
+function langName(c){try{return new Intl.DisplayNames(["en"],{type:"language"}).of(c)}catch{return c}}
+const words=()=>t.value.trim().split(/\s+/).filter(Boolean).length;
+function count(){$("count").textContent=words()+" / 5000 words"}
+t.oninput=count;
+t.onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))$("go").click()};
+$("clear").onclick=()=>{t.value="";out.textContent="";count();t.focus()};
+$("go").onclick=async()=>{
+ const text=t.value.trim();
+ if(words()>5000){out.textContent="Shorten the message to 5000 words or fewer.";return}
+ if(text.length<5){out.textContent="Paste at least 5 characters.";return}
+ out.textContent="Searching past fact-checks…";$("go").disabled=true;
+ try{
+  const r=await fetch("/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,lang:$("lang").value})});
+  if(!r.ok)throw 0;
+  const {matches}=await r.json();out.textContent="";
+  if(!matches.length){const box=el("div","",out,"empty");el("strong","No previously fact-checked claim found.",box);el("p","This is not a verification.",box)}
+  else el("h2",matches.length+(matches.length>1?" similar claims":" similar claim")+" found",out);
+  if(matches.length){
+   const all=new Map();for(const m of matches)for(const d of [m,...m.also])all.set(d.url||d.title,d);
+   const n=new Set([...all.values()].map(d=>d.source||d.title)).size,box=el("article","",out);
+   el("strong",`${n} fact-check publisher${n>1?"s have":" has"} checked similar claims`,box);
+   for(const d of all.values())el("p",`${d.source||"Publisher"} rated its claim: ${d.rating||"no rating listed"}`,box);
+   el("p","These ratings apply to the claims the publishers checked, which may differ from yours. Read each one before relying on it.",box,"mute");
+  }
+  for(const m of matches){
+   const card=el("article","",out);
+   el("div",`${m.source}, ${m.date||"date not listed"}, ${langName(m.lang)}`,card,"mute");
+   el("p",m.claim,card,"claim").lang=m.lang;
+   el("p",`${m.source} rating of this claim: ${m.rating||"not listed"}`,card).style.fontWeight="700";
+   link(m,card);
+   el("p",`Claim made by: ${m.claimant||"not listed"}. Claim date: ${m.claim_date||"not listed"}. Fact-check language: ${langName(m.lang)}.`,card);
+   const want=$("lang").value;
+   if(want&&want!==m.lang){
+    if(m.local){el("strong",`In ${langName(want)}, from ${m.local.source}`,card);el("p",m.local.claim,card).lang=want;link(m.local,card)}
+    else el("p",`No ${langName(want)} fact-check of this claim found.`,card,"mute");
+   }
+   const s=el("p","",card,"mute"),bar=el("meter","",s);bar.max=1;bar.value=m.score;bar.setAttribute("aria-label","Similarity");
+   s.append("Similarity "+m.score.toFixed(2));
+   if(m.also.length){const d=el("details","",card);el("summary","Also seen in "+m.also.length+" other-language fact-check"+(m.also.length>1?"s":""),d);for(const x of m.also){const p=el("p",langName(x.lang)+": ",d);link(x,p)}}
+  }
+  out.scrollIntoView({behavior:"smooth",block:"nearest"});
+ }catch{out.textContent="Search failed. Check that the server is running, then try again."}
+ $("go").disabled=false;
+};
+</script></body></html>

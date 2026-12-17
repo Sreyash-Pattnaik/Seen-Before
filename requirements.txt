@@ -1,0 +1,7 @@
+requests
+numpy
+faiss-cpu
+fastapi
+uvicorn
+python-dotenv
+rank-bm25
